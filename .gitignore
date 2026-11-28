@@ -1,0 +1,13 @@
+# Generated outputs (~225 GB)
+outputs/
+
+# Large data
+dn_list.npy
+
+# Python
+__pycache__/
+*.pyc
+
+# Logs / editor
+*.log
+.vscode/

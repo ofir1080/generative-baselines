@@ -1,0 +1,80 @@
+% Denoising step (guided prediction + latent update) of every model run in this project (run_*.py defaults).
+% Standalone: pdflatex sampler_updates.tex
+\documentclass[10pt]{article}
+\usepackage[landscape,margin=1.4cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,array}
+\renewcommand{\arraystretch}{1.5}
+\newcommand{\tall}{\rule[-2.8ex]{0pt}{7ex}}  % strut for rows holding a \dfrac
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\pagestyle{empty}
+
+\begin{document}
+
+\noindent Notation: $v_c=v_\theta(z_t,\sigma_t,c)$ and $v_u=v_\theta(z_t,\sigma_t,\varnothing)$ (likewise $x_c,x_u$);
+$\sigma_t,\bar\alpha_t$ are the noise levels at the current step and $\sigma_{t-1},\bar\alpha_{t-1}$ at the next one.
+
+\medskip
+\noindent
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Model} & \textbf{Prediction} & \textbf{Latent update} \\
+\midrule
+FLUX.1-dev
+  & $\hat v=v_\theta(z_t,\sigma_t,c,g)$, \ $g=3.5$ \ (guidance-distilled, one pass)
+  & $z_{t-1}=z_t+(\sigma_{t-1}-\sigma_t)\,\hat v$ \\
+FLUX.2 klein 4B
+  & $\hat v=v_c$
+  & $z_{t-1}=z_t+(\sigma_{t-1}-\sigma_t)\,\hat v$ \\
+FLUX 3 klein
+  & $\hat v=v_\theta(z_t,\sigma_t,\sigma_{t-1},c)$
+  & $z_{t-1}=z_t+(\sigma_{t-1}-\sigma_t)\,\hat v$ \\
+Qwen-Image
+  & $\tilde v=v_u+4\,(v_c-v_u)$, \quad $\hat v=\tilde v\,\lVert v_c\rVert\,/\,\lVert\tilde v\rVert$ \ (per token)
+  & $z_{t-1}=z_t+(\sigma_{t-1}-\sigma_t)\,\hat v$ \\
+Qwen-Image-2.1
+  & $\hat v=v_c$
+  & $z_{t-1}=z_t+(\sigma_{t-1}-\sigma_t)\,\hat v$ \\
+LTX-2.5 (distilled)
+  & $\hat v=v_c$
+  & $z_{t-1}=z_t+(\sigma_{t-1}-\sigma_t)\,\hat v$ \\
+\midrule
+HY-Motion-1.0 / Lite
+  & $\hat v=v_u+5\,(v_c-v_u)$
+  & $z_{t-1}=z_t+\frac{1}{N}\,\hat v$ \quad (time runs $0\to1$, noise $\to$ data) \\
+TRELLIS (stages 1, 2)
+  & $\hat v=\begin{cases}(1+s)\,v_c-s\,v_u, & t\in[0.5,\,0.95],\\[2pt] v_c, & \text{otherwise},\end{cases}\qquad s=7.5$\tall
+  & $z_{t-1}=z_t+(t_{t-1}-t_t)\,\hat v$ \\
+\midrule
+Kimodo
+  & $\hat x_0=x_u+2\,(x_{\mathrm{text}}-x_u)+2\,(x_{\mathrm{constr}}-x_u)$, \quad
+    $\hat\varepsilon=\dfrac{z_t-\sqrt{\bar\alpha_t}\,\hat x_0}{\sqrt{1-\bar\alpha_t}}$\tall
+  & $z_{t-1}=\sqrt{\bar\alpha_{t-1}}\,\hat x_0+\sqrt{1-\bar\alpha_{t-1}}\,\hat\varepsilon$ \\
+MDM
+  & $\hat x_0=x_u+2.5\,(x_c-x_u)$, \quad
+    $\hat\varepsilon=\dfrac{z_t-\sqrt{\bar\alpha_t}\,\hat x_0}{\sqrt{1-\bar\alpha_t}}$\tall
+  & $z_{t-1}=\sqrt{\bar\alpha_{t-1}}\,\hat x_0+\sqrt{1-\bar\alpha_{t-1}}\,\hat\varepsilon$ \\
+\midrule
+Wan2.2-T2V-A14B
+  & $\hat v=v_u+g\,(v_c-v_u)$, \ $g=4\,/\,3$ (high- / low-noise expert) \newline
+    $m_t=\hat x_0=z_t-\sigma_t\,\hat v$
+  & $z_{t-1}=\dfrac{\sigma_{t-1}}{\sigma_t}\,z_t+\alpha_{t-1}\big(1-e^{-h}\big)\big[\,m_t+\tfrac12 D_1\big]$\tall \newline
+    $D_1=(m_t-m_{t+1})/r_1$, \ $r_1=(\lambda_t-\lambda_{t+1})/h$, \
+    $h=\lambda_{t-1}-\lambda_t$, \ $\lambda=\log(\alpha/\sigma)$, \ $\alpha=1-\sigma$ \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+\begin{footnotesize}
+\noindent\textbf{Wan2.2:} UniPC predictor shown. A UniC corrector then recomputes $z_{t-1}$ with the bracket replaced by
+$m_t+\rho^c_1 D_1+\rho^c_2\,(m_{t-1}-m_t)$, using $m_{t-1}$ from the next evaluation.
+The first and last steps are order 1 (bracket $=m_t$), which equals $z_{t-1}=z_t+(\sigma_{t-1}-\sigma_t)\,\hat v$.
+
+\smallskip
+\noindent\textbf{MDM} with \texttt{-{}-eta}\,$>0$: \
+$z_{t-1}=\sqrt{\bar\alpha_{t-1}}\,\hat x_0+\sqrt{1-\bar\alpha_{t-1}-\sigma_t^2}\,\hat\varepsilon+\sigma_t\,\xi$, \ $\xi\sim\mathcal N(0,I)$.
+
+\smallskip
+\noindent\textbf{LTX-2.5} \texttt{-{}-full}: same update, with extra guidance terms (CFG, STG, modality) in $\hat v$.
+\end{footnotesize}
+
+\end{document}
