@@ -3,6 +3,7 @@ outputs/
 
 # Large data
 dn_list.npy
+data_release/
 
 # Python
 __pycache__/
